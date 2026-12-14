@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>행사 대기자 관리</title>
+    <style>
+        li {
+            margin-bottom: 24px;
+        }
+    </style>
+</head>
+<body>
+<h1>행사 목록</h1>
+
+<div>
+    <input id="new-name" placeholder="행사 이름">
+    <input id="new-capacity" type="number" placeholder="정원">
+    <button onclick="addEvent()">행사 만들기</button>
+</div>
+
+<p id="message"></p>
+<ul id="event-list"></ul>
+
+<script>
+    function showMessage(text) {
+        document.getElementById("message").textContent = text;
+    }
+
+    async function addEvent() {
+        const name = document.getElementById("new-name").value;
+        const capacity = Number(document.getElementById("new-capacity").value);
+
+        try {
+            const response = await fetch("/events", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name: name, capacity: capacity })
+            });
+            const text = await response.text();
+            const data = text ? JSON.parse(text) : {};
+
+            if (response.ok) {
+                showMessage("행사를 만들었어요");
+                document.getElementById("new-name").value = "";
+                document.getElementById("new-capacity").value = "";
+                loadEvents();
+            } else {
+                showMessage(data.message ? data.message : "실패했어요 (상태 코드 " + response.status + ")");
+            }
+        } catch (e) {
+            showMessage("오류: " + e);
+        }
+    }
+
+    async function joinEvent(id, name, email) {
+        const response = await fetch("/events/" + id + "/join", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: name, email: email })
+        });
+        const data = await response.json();
+
+        showMessage(data.message ? data.message : "신청했어요");
+        loadEvents();
+    }
+
+    async function cancelEvent(id, participant) {
+        const response = await fetch("/events/" + id + "/cancel", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: participant.name, email: participant.email })
+        });
+        const data = await response.json();
+
+        showMessage(data.message ? data.message : "취소했어요");
+        loadEvents();
+    }
+
+    async function removeEvent(id, name) {
+        if (!confirm(name + " 행사를 삭제할까요?")) {
+            return;
+        }
+
+        const response = await fetch("/events/" + id, { method: "DELETE" });
+
+        if (response.ok) {
+            showMessage("행사를 삭제했어요");
+        } else {
+            const data = await response.json();
+            showMessage(data.message);
+        }
+        loadEvents();
+    }
+
+    function makeNameTag(eventId, participant) {
+        const span = document.createElement("span");
+        span.textContent = participant.name + " (" + participant.email + ") ";
+
+        const button = document.createElement("button");
+        button.textContent = "취소";
+        button.onclick = function () {
+            cancelEvent(eventId, participant);
+        };
+
+        span.appendChild(button);
+        span.appendChild(document.createTextNode(" "));
+        return span;
+    }
+
+    async function loadEvents() {
+        const response = await fetch("/events");
+        const events = await response.json();
+
+        const list = document.getElementById("event-list");
+        list.innerHTML = "";
+
+        for (const event of events) {
+            const li = document.createElement("li");
+            li.textContent = event.name
+                + " (참가 " + event.participants.length + "/" + event.capacity + "명"
+                + ", 대기 " + event.waitlist.length + "명) ";
+
+            const nameInput = document.createElement("input");
+            nameInput.placeholder = "이름";
+
+            const emailInput = document.createElement("input");
+            emailInput.placeholder = "이메일";
+
+            const button = document.createElement("button");
+            button.textContent = "신청";
+            button.onclick = function () {
+                joinEvent(event.id, nameInput.value, emailInput.value);
+            };
+
+            li.appendChild(nameInput);
+            li.appendChild(emailInput);
+            li.appendChild(button);
+
+            const deleteButton = document.createElement("button");
+            deleteButton.textContent = "행사 삭제";
+            deleteButton.onclick = function () {
+                removeEvent(event.id, event.name);
+            };
+            li.appendChild(deleteButton);
+
+            const participantLine = document.createElement("div");
+            participantLine.appendChild(document.createTextNode("참가자: "));
+            for (const participant of event.participants) {
+                participantLine.appendChild(makeNameTag(event.id, participant));
+            }
+
+            const waitlistLine = document.createElement("div");
+            waitlistLine.appendChild(document.createTextNode("대기자: "));
+            for (const participant of event.waitlist) {
+                waitlistLine.appendChild(makeNameTag(event.id, participant));
+            }
+
+            li.appendChild(participantLine);
+            li.appendChild(waitlistLine);
+            list.appendChild(li);
+        }
+    }
+
+    loadEvents();
+</script>
+</body>
+</html>
