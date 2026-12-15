@@ -20,10 +20,14 @@ public class EventService {
 
     private final EventRepository eventRepository;
     private final TransactionTemplate transactionTemplate;
+    private final NamedLockExecutor namedLockExecutor;
 
-    public EventService(EventRepository eventRepository, PlatformTransactionManager transactionManager) {
+    public EventService(EventRepository eventRepository,
+                        PlatformTransactionManager transactionManager,
+                        NamedLockExecutor namedLockExecutor) {
         this.eventRepository = eventRepository;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
+        this.namedLockExecutor = namedLockExecutor;
     }
 
     @PostConstruct
@@ -52,11 +56,13 @@ public class EventService {
     }
 
     public Map<String, Object> join(int id, String name, String email) {
-        return executeWithRetry(() -> doJoin(id, name, email));
+        return namedLockExecutor.execute(lockName(id),
+                () -> executeWithRetry(() -> doJoin(id, name, email)));
     }
 
     public Map<String, Object> cancel(int id, String email) {
-        return executeWithRetry(() -> doCancel(id, email));
+        return namedLockExecutor.execute(lockName(id),
+                () -> executeWithRetry(() -> doCancel(id, email)));
     }
 
     private Map<String, Object> executeWithRetry(Supplier<Map<String, Object>> action) {
@@ -172,5 +178,9 @@ public class EventService {
     private Event findEvent(int id) {
         return eventRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "행사가 없어요"));
+    }
+
+    private String lockName(int eventId) {
+        return "event:" + eventId;
     }
 }
