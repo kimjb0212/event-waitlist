@@ -76,7 +76,8 @@ public class EventService {
     }
 
     private Map<String, Object> doJoin(int id, String name, String email) {
-        Event event = findEvent(id);
+        Event event = eventRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "행사가 없어요"));
 
         if (name == null || name.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "이름을 입력해주세요");

@@ -205,15 +205,18 @@ class EventApiTest {
         }
 
         ready.await();
+        long begin = System.nanoTime();
         start.countDown();
         done.await(30, TimeUnit.SECONDS);
+        long elapsedMs = (System.nanoTime() - begin) / 1_000_000;
         executor.shutdown();
 
         String json = mockMvc.perform(get("/events/" + id))
                 .andReturn().getResponse().getContentAsString();
         int participants = JsonPath.read(json, "$.participants.length()");
         int waitlist = JsonPath.read(json, "$.waitlist.length()");
-        System.out.println("참가자=" + participants + ", 대기자=" + waitlist);
+        System.out.println("참가자=" + participants + ", 대기자=" + waitlist
+                + ", 걸린시간=" + elapsedMs + "ms");
 
         assertEquals(10, participants);
         assertEquals(40, waitlist);
