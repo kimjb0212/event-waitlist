@@ -1,12 +1,15 @@
 package com.example.eventwaitlist;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OrderColumn;
+import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,10 +28,24 @@ public class Event {
     private int capacity;
 
     @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(
+            name = "event_participants",
+            joinColumns = @JoinColumn(name = "event_id"),
+            uniqueConstraints = @UniqueConstraint(
+                    name = "uk_participants_event_email",
+                    columnNames = {"event_id", "email"})
+    )
     @OrderColumn
     private List<Participant> participants = new ArrayList<>();
 
     @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(
+            name = "event_waitlist",
+            joinColumns = @JoinColumn(name = "event_id"),
+            uniqueConstraints = @UniqueConstraint(
+                    name = "uk_waitlist_event_email",
+                    columnNames = {"event_id", "email"})
+    )
     @OrderColumn
     private List<Participant> waitlist = new ArrayList<>();
 
