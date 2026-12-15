@@ -4,18 +4,26 @@ import jakarta.annotation.PostConstruct;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Supplier;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class EventService {
 
-    private final EventRepository eventRepository;
+    private static final int MAX_RETRY = 100;
 
-    public EventService(EventRepository eventRepository) {
+    private final EventRepository eventRepository;
+    private final TransactionTemplate transactionTemplate;
+
+    public EventService(EventRepository eventRepository, PlatformTransactionManager transactionManager) {
         this.eventRepository = eventRepository;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
     @PostConstruct
@@ -43,9 +51,33 @@ public class EventService {
         eventRepository.delete(event);
     }
 
-    @Transactional
     public Map<String, Object> join(int id, String name, String email) {
-        Event event = findEvent(id);
+        return executeWithRetry(() -> doJoin(id, name, email));
+    }
+
+    public Map<String, Object> cancel(int id, String email) {
+        return executeWithRetry(() -> doCancel(id, email));
+    }
+
+    private Map<String, Object> executeWithRetry(Supplier<Map<String, Object>> action) {
+        for (int attempt = 0; attempt < MAX_RETRY; attempt++) {
+            try {
+                return transactionTemplate.execute(status -> action.get());
+            } catch (OptimisticLockingFailureException e) {
+                try {
+                    Thread.sleep(ThreadLocalRandom.current().nextInt(1, 10));
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+        }
+        throw new ResponseStatusException(HttpStatus.CONFLICT, "요청이 몰려 있어요. 잠시 후 다시 시도해주세요");
+    }
+
+    private Map<String, Object> doJoin(int id, String name, String email) {
+        Event event = eventRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "행사가 없어요"));
 
         if (name == null || name.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "이름을 입력해주세요");
@@ -82,8 +114,7 @@ public class EventService {
         return result;
     }
 
-    @Transactional
-    public Map<String, Object> cancel(int id, String email) {
+    private Map<String, Object> doCancel(int id, String email) {
         Event event = findEvent(id);
 
         List<Participant> participants = event.getParticipants();

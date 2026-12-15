@@ -1,5 +1,6 @@
 package com.example.eventwaitlist;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -7,6 +8,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -172,5 +177,48 @@ class EventApiTest {
         mockMvc.perform(get("/events/" + id))
                 .andExpect(jsonPath("$.participants[0].name").value("Bob"))
                 .andExpect(jsonPath("$.waitlist").isEmpty());
+    }
+
+    @Test
+    void 동시에_50명이_신청해도_정원_10명을_넘지_않는다() throws Exception {
+        int id = createEvent(10);
+        int threadCount = 50;
+
+        ExecutorService executor = Executors.newFixedThreadPool(threadCount);
+        CountDownLatch ready = new CountDownLatch(threadCount);
+        CountDownLatch start = new CountDownLatch(1);
+        CountDownLatch done = new CountDownLatch(threadCount);
+
+        for (int i = 0; i < threadCount; i++) {
+            final int n = i;
+            executor.submit(() -> {
+                try {
+                    ready.countDown();
+                    start.await();
+                    join(id, "user" + n, "user" + n + "@x.com");
+                } catch (Exception e) {
+                    System.out.println("요청 실패: " + e.getMessage());
+                } finally {
+                    done.countDown();
+                }
+            });
+        }
+
+        ready.await();
+        long begin = System.nanoTime();
+        start.countDown();
+        done.await(30, TimeUnit.SECONDS);
+        long elapsedMs = (System.nanoTime() - begin) / 1_000_000;
+        executor.shutdown();
+
+        String json = mockMvc.perform(get("/events/" + id))
+                .andReturn().getResponse().getContentAsString();
+        int participants = JsonPath.read(json, "$.participants.length()");
+        int waitlist = JsonPath.read(json, "$.waitlist.length()");
+        System.out.println("참가자=" + participants + ", 대기자=" + waitlist
+                + ", 걸린시간=" + elapsedMs + "ms");
+
+        assertEquals(10, participants);
+        assertEquals(40, waitlist);
     }
 }
