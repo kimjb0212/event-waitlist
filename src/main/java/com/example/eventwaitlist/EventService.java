@@ -45,7 +45,7 @@ public class EventService {
 
     @Transactional
     public Map<String, Object> join(int id, String name, String email) {
-        Event event = findEvent(id);
+        Event event = findEventForUpdate(id);
 
         if (name == null || name.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "이름을 입력해주세요");
@@ -84,7 +84,7 @@ public class EventService {
 
     @Transactional
     public Map<String, Object> cancel(int id, String email) {
-        Event event = findEvent(id);
+        Event event = findEventForUpdate(id);
 
         List<Participant> participants = event.getParticipants();
         List<Participant> waitlist = event.getWaitlist();
@@ -140,6 +140,11 @@ public class EventService {
 
     private Event findEvent(int id) {
         return eventRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "행사가 없어요"));
+    }
+
+    private Event findEventForUpdate(int id) {
+        return eventRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "행사가 없어요"));
     }
 }
