@@ -2,6 +2,7 @@ package com.example.eventwaitlist;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import java.util.Locale;
 
 public record ParticipantRequest(
         @NotBlank(message = "이름을 입력해주세요") String name,
@@ -13,7 +14,7 @@ public record ParticipantRequest(
                         name = name.trim();
                 }
                 if (email != null) {
-                        email = email.trim();
+                        email = email.trim().toLowerCase(Locale.ROOT);
                 }
         }
 }

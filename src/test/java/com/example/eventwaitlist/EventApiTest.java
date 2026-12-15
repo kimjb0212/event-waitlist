@@ -221,4 +221,43 @@ class EventApiTest {
         assertEquals(10, participants);
         assertEquals(40, waitlist);
     }
+
+    @Test
+    void 같은_이메일로_동시에_20번_신청해도_한_명만_등록된다() throws Exception {
+        int id = createEvent(10);
+        int threadCount = 20;
+
+        ExecutorService executor = Executors.newFixedThreadPool(threadCount);
+        CountDownLatch ready = new CountDownLatch(threadCount);
+        CountDownLatch start = new CountDownLatch(1);
+        CountDownLatch done = new CountDownLatch(threadCount);
+
+        for (int i = 0; i < threadCount; i++) {
+            executor.submit(() -> {
+                try {
+                    ready.countDown();
+                    start.await();
+                    join(id, "Alice", "alice@x.com");
+                } catch (Exception e) {
+                    System.out.println("요청 실패: " + e.getMessage());
+                } finally {
+                    done.countDown();
+                }
+            });
+        }
+
+        ready.await();
+        start.countDown();
+        done.await(30, TimeUnit.SECONDS);
+        executor.shutdown();
+
+        String json = mockMvc.perform(get("/events/" + id))
+                .andReturn().getResponse().getContentAsString();
+        int participants = JsonPath.read(json, "$.participants.length()");
+        int waitlist = JsonPath.read(json, "$.waitlist.length()");
+        System.out.println("참가자=" + participants + ", 대기자=" + waitlist);
+
+        assertEquals(1, participants);
+        assertEquals(0, waitlist);
+    }
 }
