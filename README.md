@@ -26,10 +26,26 @@
 
 ## 실행 방법
 
-1. MySQL을 실행하고 `event_waitlist`, `event_waitlist_test` 두 DB를 만듭니다. 네임드 락(`GET_LOCK`)은 MySQL 기능이라 H2에서는 동작하지 않습니다.
-2. 저장소를 클론하고 IntelliJ에서 프로젝트를 엽니다.
-3. `src/main/resources/application.properties`의 DB 접속 정보를 본인 환경에 맞게 확인합니다.
-4. `EventWaitlistApplication`을 실행합니다.
+1. MySQL을 Docker로 실행합니다. 네임드 락(`GET_LOCK`)은 MySQL 기능이라 H2에서는 동작하지 않습니다.
+
+   ```bash
+   docker run -d --name event-mysql -p 3306:3306 -e MYSQL_ROOT_PASSWORD=<비밀번호> mysql:8
+   ```
+
+2. `event_waitlist`, `event_waitlist_test` 두 DB를 만듭니다.
+3. DB 비밀번호를 환경변수 `DB_PASSWORD`로 설정합니다. 설정하지 않으면 앱과 테스트가 시작되지 않습니다.
+
+   ```powershell
+   # PowerShell
+   $env:DB_PASSWORD="<비밀번호>"
+   ```
+
+   ```bash
+   # macOS / Linux
+   export DB_PASSWORD="<비밀번호>"
+   ```
+
+4. 저장소를 클론하고, 같은 터미널(환경변수가 설정된 상태)에서 `EventWaitlistApplication`을 실행합니다. IntelliJ에서 실행한다면 실행 설정의 Environment variables에 `DB_PASSWORD`를 추가합니다.
 5. 브라우저에서 `http://localhost:8080` 으로 접속합니다.
 
 데이터는 MySQL의 `event_waitlist` DB에 저장됩니다.
@@ -48,7 +64,11 @@
 
 ## 테스트
 
-`EventApiTest`에 MockMvc 기반 API 테스트 14개가 있고, 여기에 애플리케이션 컨텍스트 로딩 테스트 1개를 더해 총 15개 테스트가 통과합니다. 테스트는 로컬 MySQL의 `event_waitlist_test` DB를 사용하며(`create-drop`으로 테스트마다 테이블을 새로 만들고 지움), 운영 DB와 분리되어 있습니다. 실행하려면 MySQL이 켜져 있어야 합니다.
+`EventApiTest`에 MockMvc 기반 API 테스트 14개가 있고, 여기에 애플리케이션 컨텍스트 로딩 테스트 1개를 더해 총 15개 테스트가 통과합니다. 테스트는 로컬 MySQL의 `event_waitlist_test` DB를 사용하며(`create-drop`으로 테스트마다 테이블을 새로 만들고 지움), 운영 DB와 분리되어 있습니다. 실행하려면 MySQL이 켜져 있고 `DB_PASSWORD` 환경변수가 설정되어 있어야 합니다.
+
+```bash
+./mvnw test        # Windows: .\mvnw.cmd test
+```
 
 - 행사 생성/삭제와 입력값 검증
 - 정원 초과 시 대기자 등록, 취소 시 대기자 승급
@@ -132,5 +152,4 @@
 - 네임드 락, 비관적 락, `@Version` 재시도가 겹쳐 있으므로 각각을 단독으로 쓸 때와 성능·안전성 비교
 - Redis 분산 락 등 다른 동시성 제어 방식과 비교
 - 실제 앱 설정에도 커넥션 풀 크기 반영 (현재는 테스트에만 적용)
-- DB 비밀번호를 환경 변수로 분리
 - 행사가 많아질 때를 대비해 목록 조회에 페이징 적용
