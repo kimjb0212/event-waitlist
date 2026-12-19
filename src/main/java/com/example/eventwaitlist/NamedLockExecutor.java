@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class NamedLockExecutor {
 
-    private static final int TIMEOUT_SECONDS = 3;
+    private static final int TIMEOUT_SECONDS = 10;
 
     private final DataSource dataSource;
 
