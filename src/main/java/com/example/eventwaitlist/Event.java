@@ -13,6 +13,7 @@ import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
 import java.util.ArrayList;
 import java.util.List;
+import org.hibernate.annotations.BatchSize;
 
 @Entity
 public class Event {
@@ -27,6 +28,7 @@ public class Event {
     private String name;
     private int capacity;
 
+    @BatchSize(size = 100)
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(
             name = "event_participants",
@@ -38,6 +40,7 @@ public class Event {
     @OrderColumn
     private List<Participant> participants = new ArrayList<>();
 
+    @BatchSize(size = 100)
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(
             name = "event_waitlist",
